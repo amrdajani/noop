@@ -5,6 +5,7 @@ import StrandAnalytics
 /// you tag each set (the tags become training data for exercise recognition). WHOOP 5/MG only.
 struct StrengthSessionView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var live: LiveState
     @StateObject private var session = StrengthSession.shared
 
     var body: some View {
@@ -12,6 +13,9 @@ struct StrengthSessionView: View {
             Section {
                 Button(session.running ? "Stop" : "Start strength session") { toggle() }
                     .tint(session.running ? .red : .accentColor)
+                    .disabled(!session.running && !live.bonded)   // raw-IMU writes need the bonded link
+                Text(live.connected ? "Strap: connected\(live.bonded ? " + paired" : ", pairing…")" : "Strap: disconnected")
+                    .font(.footnote).foregroundStyle(live.bonded ? .green : .orange)
                 Text("WHOOP 5/MG only. Wear the strap and do your sets; rests over 5 s split sets.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
