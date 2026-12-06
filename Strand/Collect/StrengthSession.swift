@@ -14,6 +14,8 @@ final class StrengthSession: ObservableObject {
     private static let maxSamples = rateHz * 60 * 20
 
     @Published private(set) var running = false
+    /// 1-s IMU buffers received this session — 0 after a few seconds means the strap isn't streaming.
+    @Published private(set) var framesReceived = 0
     @Published private(set) var sets: [DetectedSet] = []
     /// Filled by `stop()`: sets with their raw samples, ready to tag.
     @Published var taggable: [LabeledSet] = []
@@ -21,7 +23,7 @@ final class StrengthSession: ObservableObject {
     private var lastTs = 0
     private var lastAnalysis = Date.distantPast
 
-    func start() { buffer = []; sets = []; taggable = []; lastTs = 0; running = true }
+    func start() { buffer = []; sets = []; taggable = []; lastTs = 0; framesReceived = 0; running = true }
 
     func stop() {
         guard running else { return }
@@ -36,6 +38,7 @@ final class StrengthSession: ObservableObject {
     func ingest(frame: [UInt8]) {
         guard running, let f = Whoop5RawImu.decode(frame), f.baseTs > lastTs else { return }
         lastTs = f.baseTs
+        framesReceived += 1
         buffer.append(contentsOf: f.samples)
         if buffer.count > Self.maxSamples { buffer.removeFirst(Self.rateHz * 60) }  // drops oldest minute
         if Date().timeIntervalSince(lastAnalysis) > 3 {
