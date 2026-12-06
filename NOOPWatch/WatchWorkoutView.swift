@@ -198,6 +198,7 @@ struct WatchWorkoutView: View {
                  tint: StrandPalette.effortColor)
             stat("AVG HR", workout.avgBpm.map(String.init) ?? "–", unit: "bpm",
                  tint: StrandPalette.metricRose)
+            StrengthLiveStat(motion: workout.motion)
         }
     }
 
@@ -283,11 +284,27 @@ struct WatchWorkoutView: View {
                  ?? Self.clock(workout.elapsed))
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textSecondary)
+            if !workout.taggable.isEmpty { setTagList }
             Button("Done") { workout.reset() }
                 .font(StrandFont.subhead)
                 .tint(StrandPalette.effortColor)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// One row per detected set; the menu tags it so the set becomes labelled training data.
+    private var setTagList: some View {
+        VStack(spacing: 4) {
+            ForEach($workout.taggable) { $item in
+                Picker(selection: $item.label) {
+                    Text("Tag…").tag(String?.none)
+                    ForEach(WatchMotionRecorder.exercises, id: \.self) { Text($0).tag(String?.some($0)) }
+                } label: {
+                    Text("\(item.set.reps) reps")
+                }
+                .pickerStyle(.navigationLink)
+            }
+        }
     }
 
     // MARK: Helpers
@@ -330,6 +347,9 @@ final class WatchWorkoutSession: NSObject, ObservableObject {
     @Published private(set) var activeKcal: Int?
     /// Accumulated session duration. Read live by the view's TimelineView while active.
     @Published private(set) var elapsed: TimeInterval = 0
+    /// IMU rep/set detection running alongside the workout; `taggable` is filled at end() for labelling.
+    let motion = WatchMotionRecorder()
+    @Published var taggable: [LabeledSet] = []
 
     #if canImport(HealthKit) && os(watchOS)
     private let store = HKHealthStore()
@@ -426,7 +446,7 @@ final class WatchWorkoutSession: NSObject, ObservableObject {
             session.startActivity(with: begin)
             builder.beginCollection(withStart: begin) { [weak self] _, _ in
                 // Collection started (or failed silently); the delegate callbacks drive the UI from here.
-                DispatchQueue.main.async { self?.phase = .active }
+                DispatchQueue.main.async { self?.phase = .active; self?.motion.start() }
             }
             StrandHaptic.commit.play()  // a firm tap confirms the session is live without looking
         } catch {
@@ -469,6 +489,7 @@ final class WatchWorkoutSession: NSObject, ObservableObject {
         #if canImport(HealthKit) && os(watchOS)
         guard let session, let builder, phase == .active || phase == .paused else { return }
         phase = .ending
+        taggable = motion.stop()
         let stop = Date()
         session.stopActivity(with: stop)
         // Freeze the final duration for the recap NOW: the builder is niled below, and the stored `elapsed`
@@ -493,6 +514,8 @@ final class WatchWorkoutSession: NSObject, ObservableObject {
 
     /// Clear the recap and return to idle so another workout can be started.
     func reset() {
+        LabeledSetStore.save(taggable)
+        taggable = []
         bpm = nil
         avgBpm = nil
         activeKcal = nil
@@ -579,3 +602,19 @@ extension WatchWorkoutSession: HKLiveWorkoutBuilderDelegate {
     }
 }
 #endif
+
+/// Live "SETS" tile: completed sets and the reps in the latest one.
+private struct StrengthLiveStat: View {
+    @ObservedObject var motion: WatchMotionRecorder
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("SETS").font(StrandFont.overlineScaled(9)).foregroundStyle(StrandPalette.textTertiary)
+            Text("\(motion.sets.count)").font(StrandFont.rounded(24, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(StrandPalette.chargeColor)
+            Text(motion.sets.last.map { "\($0.reps) reps" } ?? "–")
+                .font(StrandFont.overlineScaled(8)).foregroundStyle(StrandPalette.textTertiary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(StrandPalette.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
