@@ -619,6 +619,7 @@ struct WorkoutsView: View {
     /// #459 / PERF: the live-workout button is `WorkoutStartControl`, a leaf that owns `AppModel` itself
     /// so this screen doesn't have to — see the comment on `profile`/`intelligence` above.
     private var workoutActionRow: some View {
+        VStack(spacing: NoopMetrics.rowSpacing) {
         HStack(spacing: NoopMetrics.rowSpacing) {
             WorkoutStartControl()
                 .frame(maxWidth: .infinity)
@@ -626,6 +627,8 @@ struct WorkoutsView: View {
                 .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
+        NavigationLink("Strength session (WHOOP)") { StrengthSessionView() }
+        }
     }
 
     /// The latest session start (anchors every window — windows are relative to the

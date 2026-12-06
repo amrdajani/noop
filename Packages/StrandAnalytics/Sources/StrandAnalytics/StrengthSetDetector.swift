@@ -122,3 +122,30 @@ public enum StrengthSetDetector {
 public protocol StrengthExerciseClassifying: Sendable {
     func classify(_ set: DetectedSet) -> (name: String, confidence: Double)?
 }
+
+/// A finished set plus the raw samples behind it and the user's label (nil until tagged). The labelled
+/// sets are the training data for the exercise classifier; shared by the Watch and WHOOP sources.
+public struct LabeledSet: Codable, Identifiable, Sendable {
+    public var id = UUID()
+    public let set: DetectedSet
+    public var label: String?
+    public let samples: [RawImuSample]
+    public init(set: DetectedSet, label: String? = nil, samples: [RawImuSample]) {
+        self.set = set; self.label = label; self.samples = samples
+    }
+}
+
+public enum StrengthExercises {
+    public static let all = ["Push-up", "Pull-up", "Squat", "Bench press", "Curl",
+                             "Shoulder press", "Row", "Sit-up", "Other"]
+
+    /// Appends tagged sets to `<Documents>/strength-sets.json`; untagged sets are dropped.
+    public static func saveTagged(_ sets: [LabeledSet]) {
+        let tagged = sets.filter { $0.label != nil }
+        guard !tagged.isEmpty,
+              let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let url = dir.appendingPathComponent("strength-sets.json")
+        let old = (try? JSONDecoder().decode([LabeledSet].self, from: Data(contentsOf: url))) ?? []
+        if let data = try? JSONEncoder().encode(old + tagged) { try? data.write(to: url, options: .atomic) }
+    }
+}

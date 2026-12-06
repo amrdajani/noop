@@ -12,20 +12,9 @@ import CoreMotion
 // shortcut: 50 Hz CMDeviceMotion, whole-buffer re-analysis every 3 s on a 20 min cap; upgrade to
 // CMBatchedSensorManager (200 Hz+) / incremental analysis if rep timing needs finer resolution.
 
-/// A finished set plus the raw samples behind it and the user's label (nil until tagged).
-struct LabeledSet: Codable, Identifiable {
-    var id = UUID()
-    let set: DetectedSet
-    var label: String?
-    let samples: [RawImuSample]
-}
-
 final class WatchMotionRecorder: ObservableObject {
     static let rateHz = 50
     static let maxSamples = rateHz * 60 * 20
-    /// Exercises offered in the tagging picker (also the first label set for the classifier).
-    static let exercises = ["Push-up", "Pull-up", "Squat", "Bench press", "Curl",
-                            "Shoulder press", "Row", "Sit-up", "Other"]
 
     @Published private(set) var sets: [DetectedSet] = []
     private var buffer: [RawImuSample] = []
@@ -69,17 +58,5 @@ final class WatchMotionRecorder: ObservableObject {
         lastAnalysis = Date()
         let found = StrengthSetDetector.detect(buffer, sampleRateHz: Self.rateHz)
         DispatchQueue.main.async { self.sets = found }
-    }
-}
-
-enum LabeledSetStore {
-    /// Appends a labelled workout to Documents/strength-sets.json. Only sets the user tagged are kept.
-    static func save(_ sets: [LabeledSet]) {
-        let tagged = sets.filter { $0.label != nil }
-        guard !tagged.isEmpty,
-              let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let url = dir.appendingPathComponent("strength-sets.json")
-        let old = (try? JSONDecoder().decode([LabeledSet].self, from: Data(contentsOf: url))) ?? []
-        if let data = try? JSONEncoder().encode(old + tagged) { try? data.write(to: url, options: .atomic) }
     }
 }

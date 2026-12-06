@@ -1,0 +1,47 @@
+import SwiftUI
+import StrandAnalytics
+
+/// Strength session on the WHOOP strap: Start arms the raw IMU stream, sets/reps appear live, Stop lets
+/// you tag each set (the tags become training data for exercise recognition). WHOOP 5/MG only.
+struct StrengthSessionView: View {
+    @EnvironmentObject var model: AppModel
+    @StateObject private var session = StrengthSession.shared
+
+    var body: some View {
+        List {
+            Section {
+                Button(session.running ? "Stop" : "Start strength session") { toggle() }
+                    .tint(session.running ? .red : .accentColor)
+                Text("WHOOP 5/MG only. Wear the strap and do your sets; rests over 5 s split sets.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if session.running {
+                Section("Live") {
+                    Text("\(session.sets.count) sets").font(.headline)
+                    if let last = session.sets.last { Text("Latest set: \(last.reps) reps") }
+                }
+            } else if !session.taggable.isEmpty {
+                Section("Tag your sets") {
+                    ForEach($session.taggable) { $item in
+                        Picker("\(item.set.reps) reps", selection: $item.label) {
+                            Text("Tag…").tag(String?.none)
+                            ForEach(StrengthExercises.all, id: \.self) { Text($0).tag(String?.some($0)) }
+                        }
+                    }
+                    Button("Save tagged sets") { session.finishTagging() }
+                }
+            }
+        }
+        .navigationTitle("Strength")
+        .onDisappear { if session.running { toggle() } }
+    }
+
+    private func toggle() {
+        if session.running {
+            session.stop()
+            Task { await model.ble.stopGroundTruthRawCapture() }
+        } else if model.ble.startGroundTruthRawCapture(sessionId: "strength") {
+            session.start()
+        }
+    }
+}

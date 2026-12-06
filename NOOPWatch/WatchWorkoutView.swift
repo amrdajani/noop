@@ -1,4 +1,5 @@
 import SwiftUI
+import StrandAnalytics
 import StrandDesign
 #if canImport(HealthKit)
 import HealthKit
@@ -298,7 +299,7 @@ struct WatchWorkoutView: View {
             ForEach($workout.taggable) { $item in
                 Picker(selection: $item.label) {
                     Text("Tag…").tag(String?.none)
-                    ForEach(WatchMotionRecorder.exercises, id: \.self) { Text($0).tag(String?.some($0)) }
+                    ForEach(StrengthExercises.all, id: \.self) { Text($0).tag(String?.some($0)) }
                 } label: {
                     Text("\(item.set.reps) reps")
                 }
@@ -514,7 +515,7 @@ final class WatchWorkoutSession: NSObject, ObservableObject {
 
     /// Clear the recap and return to idle so another workout can be started.
     func reset() {
-        LabeledSetStore.save(taggable)
+        StrengthExercises.saveTagged(taggable)
         taggable = []
         bpm = nil
         avgBpm = nil
