@@ -23,6 +23,9 @@ struct StrengthSessionView: View {
                 Section("Live") {
                     Text("\(session.sets.count) sets").font(.headline)
                     Text("IMU: \(session.framesReceived) s received").font(.footnote).foregroundStyle(.secondary)
+                    Text("Frames: " + session.frameKinds.sorted { $0.value > $1.value }.prefix(6)
+                        .map { "\($0.key)×\($0.value)" }.joined(separator: " "))
+                        .font(.caption2).foregroundStyle(.secondary)
                     if let last = session.sets.last { Text("Latest set: \(last.reps) reps") }
                 }
             } else if !session.taggable.isEmpty {
